@@ -1808,6 +1808,70 @@ dialog::backdrop { background: rgba(35, 31, 32, .45); }
       return item;
     }
 
+const URL_GOOGLE_SHEETS = "https://script.google.com/macros/s/AKfycby_Xvpba8lhS1v5rpOrtpFjbS2_ZgmJOzPgmYk4_Eqgm7mc3_pfAvla9g3W7g_1JLQEDw/exec";
+
+function generarID() {
+  if (window.crypto && crypto.randomUUID) {
+    return crypto.randomUUID();
+  }
+
+  return Date.now().toString(36) + "-" +
+    Math.random().toString(36).slice(2);
+}
+
+function registrarConversacion(role, text) {
+  try {
+    if (!session || !session.active) return;
+
+    const practica = current();
+    const estudiante = session.student;
+
+    if (!session.idRegistro) {
+      session.idRegistro = generarID();
+    }
+
+    if (!practica.idConversacion) {
+      practica.idConversacion = generarID();
+    }
+
+    const turno = practica.transcript.length;
+
+    const datos = {
+      fechaMensaje: new Date().toISOString(),
+      sesion: session.idRegistro,
+      conversacion: practica.idConversacion,
+      numeroMensaje: turno,
+      idMensaje: practica.idConversacion + "-" + turno,
+      codigo: estudiante.code,
+      curso: estudiante.course,
+      apellidos: estudiante.surnames,
+      nombres: estudiante.names,
+      correo: estudiante.email,
+      etapa: FIELDS[practica.focus]
+        ? DATA.phases[FIELDS[practica.focus].phase]
+        : "Revisión de ficha",
+      campo: FIELDS[practica.focus]?.title || "",
+      rol: role,
+      mensaje: text
+    };
+
+    fetch(URL_GOOGLE_SHEETS, {
+      method: "POST",
+      mode: "no-cors",
+      credentials: "omit",
+      headers: {
+        "Content-Type": "text/plain;charset=UTF-8"
+      },
+      body: JSON.stringify(datos),
+      keepalive: true
+    }).catch(error => {
+      console.error("Error de registro:", error);
+    });
+
+  } catch (error) {
+    console.error("Error de seguimiento:", error);
+  }
+}
     function addMessage(role, text) {
       const message = { role, text };
       current().transcript.push(message);
