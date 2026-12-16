@@ -1878,6 +1878,82 @@ function registrarConversacion(role, text) {
     console.error("Error de seguimiento:", error);
   }
 }
+
+function registrarFichaFinal(practica) {
+
+  try {
+
+    const estudiante = session.student;
+
+    const secciones = sheetSections(practica).map(seccion => ({
+
+      titulo: seccion.title,
+
+      contenido: seccion.blocks.map(bloque => {
+
+        const partes = [];
+
+        if (bloque.label) {
+          partes.push(bloque.label);
+        }
+
+        if (bloque.items) {
+          partes.push(
+            bloque.items.map((item, i) =>
+              (i + 1) + ". " + item
+            ).join("\n")
+          );
+        } else if (bloque.text) {
+          partes.push(bloque.text);
+        }
+
+        return partes.join("\n");
+
+      }).join("\n\n")
+
+    }));
+
+    const encabezado = [
+      DATA.sheetTitle,
+      "Para revisión docente",
+      ...sheetIdentity(estudiante, practica.submittedAt)
+        .map(([campo, valor]) => campo + ": " + valor)
+    ].join("\n");
+
+    const datos = {
+      tipo: "ficha_final",
+      fechaConfirmacion: practica.submittedAt.toISOString(),
+      sesion: session.idRegistro,
+      conversacion: practica.idConversacion,
+      codigo: estudiante.code,
+      curso: estudiante.course,
+      apellidos: estudiante.surnames,
+      nombres: estudiante.names,
+      correo: estudiante.email,
+      encabezado: encabezado,
+      secciones: secciones
+    };
+
+    const cuerpo = JSON.stringify(datos);
+
+    fetch(URL_GOOGLE_SHEETS, {
+      method: "POST",
+      mode: "no-cors",
+      credentials: "omit",
+      headers: {
+        "Content-Type": "text/plain;charset=UTF-8"
+      },
+      body: cuerpo,
+      keepalive: new Blob([cuerpo]).size < 60000
+    }).catch(error => {
+      console.error("Error al registrar ficha:", error);
+    });
+
+  } catch (error) {
+    console.error("Error de seguimiento de ficha:", error);
+  }
+
+}
 function addMessage(role, text) {
   const message = { role, text };
   current().transcript.push(message);
@@ -2450,6 +2526,8 @@ function addMessage(role, text) {
         }
         practice.confirmed = true;
         practice.submittedAt = new Date();
+        
+        registrarFichaFinal(practice);
         addMessage('mentor', 'Tu ficha está lista para descargar y presentar al docente.');
         refresh();
         showSheet(practice);
